@@ -13,6 +13,12 @@ class App {
     this.theme = localStorage.getItem('cs-theme') || 'light';
     this.streak = parseInt(localStorage.getItem('cs-streak')) || 0;
     this.lastChallengeDate = localStorage.getItem('cs-last-challenge-date') || '';
+    const activeLessonIds = new Set(lessonData.map(lesson => lesson.id));
+    this.completedLessons = this.completedLessons.filter(id => activeLessonIds.has(id));
+    this.lessonAttempts = Object.fromEntries(Object.entries(this.lessonAttempts).filter(([id]) => activeLessonIds.has(id)));
+    this.lessonBestScores = Object.fromEntries(Object.entries(this.lessonBestScores).filter(([id]) => activeLessonIds.has(id)));
+    this.firstTryPerfectLessons = this.firstTryPerfectLessons.filter(id => activeLessonIds.has(id));
+    this.quizHistory = this.quizHistory.filter(attempt => activeLessonIds.has(attempt.lessonId));
     this.answers = [];
     this.isDailyChallenge = false;
     this.currentDaily = null;
@@ -169,6 +175,11 @@ class App {
     `;
     document.getElementById('lesson-title').innerText = this.currentLesson.title;
     document.getElementById('lesson-body').innerHTML = this.currentLesson.content;
+    this.updateBaseTool();
+    this.updateBcdTool();
+    this.updateSignedTool();
+    this.updateImageTool();
+    this.updateSoundTool();
     this.renderMiniPractice();
     document.getElementById('lesson-progress').style.width = '0%';
     this.showView('lesson-view');
@@ -178,6 +189,108 @@ class App {
       const bar = document.getElementById('lesson-progress');
       if (bar) bar.style.width = '100%';
     }, 100);
+  }
+
+  updateBaseTool(commit = false) {
+    const input = document.getElementById('base-number');
+    const output = document.getElementById('base-result');
+    if (!input || !output) return;
+    const hint = document.getElementById('base-number-hint');
+    if (input.value === '') {
+      if (hint) hint.textContent = 'Type a number or use + and −';
+      output.textContent = 'Enter a whole number from 0 to 255.';
+      return;
+    }
+    let value = Number(input.value);
+    if (!Number.isInteger(value) || value < 0 || value > 255) {
+      if (commit) {
+        value = Math.max(0, Math.min(255, Math.trunc(Number.isFinite(value) ? value : 0)));
+        input.value = value;
+      } else {
+        if (hint) hint.textContent = 'Please choose a whole number from 0 to 255';
+        output.textContent = 'Number must be between 0 and 255.';
+        return;
+      }
+    }
+    if (hint) hint.textContent = 'Type a number or use + and −';
+    output.textContent = `${value} = ${value.toString(2).padStart(8, '0')} = ${value.toString(16).toUpperCase()}`;
+  }
+
+  adjustBaseNumber(amount) {
+    const input = document.getElementById('base-number');
+    if (!input) return;
+    const current = Number(input.value);
+    input.value = Math.max(0, Math.min(255, (Number.isInteger(current) ? current : 0) + amount));
+    this.updateBaseTool();
+    input.focus();
+  }
+
+  updateBcdTool() {
+    const input = document.getElementById('bcd-number');
+    const output = document.getElementById('bcd-result');
+    if (!input || !output) return;
+    const value = String(Math.max(0, Math.min(9999, Math.floor(Number(input.value) || 0))));
+    output.textContent = `${value} → ${[...value].map(digit => Number(digit).toString(2).padStart(4, '0')).join(' ')}`;
+  }
+
+  updateSignedTool() {
+    const input = document.getElementById('signed-number');
+    const output = document.getElementById('signed-result');
+    if (!input || !output) return;
+    const value = Math.max(-128, Math.min(127, Math.trunc(Number(input.value) || 0)));
+    output.textContent = `${value < 0 ? '−' + Math.abs(value) : value} → ${(value & 255).toString(2).padStart(8, '0')}`;
+  }
+
+  updateImageTool() {
+    const width = document.getElementById('image-width');
+    const height = document.getElementById('image-height');
+    const depth = document.getElementById('image-depth');
+    const output = document.getElementById('image-result');
+    const demo = document.getElementById('pixel-demo');
+    if (!width || !height || !depth || !output) return;
+    const w = Math.max(1, Math.min(100000, Number(width.value) || 1));
+    const h = Math.max(1, Math.min(100000, Number(height.value) || 1));
+    const bits = w * h * Number(depth.value);
+    const bytes = bits / 8;
+    output.textContent = `${(w * h).toLocaleString()} pixels · ${bits.toLocaleString()} bits · ${bytes.toLocaleString()} bytes${bytes >= 1024 ? ` · ${(bytes / 1024).toFixed(2)} KiB` : ''}`;
+    if (demo) demo.innerHTML = Array.from({ length: 36 }, (_, i) => `<span style="background:${['#4f46e5','#818cf8','#c7d2fe','#0ea5e9','#38bdf8','#bae6fd'][(i + Math.floor(i / 6) * 2) % 6]}"></span>`).join('');
+  }
+
+  updateSoundTool() {
+    const rate = document.getElementById('sound-rate');
+    const depth = document.getElementById('sound-depth');
+    const duration = document.getElementById('sound-time');
+    const channels = document.getElementById('sound-channels');
+    const output = document.getElementById('sound-result');
+    const wave = document.getElementById('wave-demo');
+    if (!rate || !depth || !duration || !channels || !output) return;
+    const bits = Number(rate.value) * Number(depth.value) * Math.max(1, Math.min(3600, Number(duration.value) || 1)) * Number(channels.value);
+    output.textContent = `${bits.toLocaleString()} bits · ${(bits / 8).toLocaleString()} bytes · ${Number(channels.value) === 1 ? 'mono' : 'stereo'}`;
+    if (wave) wave.innerHTML = Array.from({ length: 18 }, (_, i) => `<span style="height:${12 + Math.abs(Math.sin(i * 0.72)) * 52}px"></span>`).join('');
+  }
+
+  checkToolChoice(button, correct, explanation) {
+    const group = button.closest('.learn-tool');
+    if (!group) return;
+    group.querySelectorAll('.option-btn').forEach(option => {
+      option.disabled = true;
+      if (option === button) option.classList.add(correct ? 'correct' : 'incorrect');
+    });
+    const feedback = group.querySelector('.tool-feedback');
+    feedback.textContent = explanation;
+    feedback.className = `tool-feedback ${correct ? 'correct' : 'incorrect'}`;
+  }
+
+  checkImageChoices() {
+    const photo = document.getElementById('vector-photo');
+    const logo = document.getElementById('vector-logo');
+    const feedback = document.getElementById('vector-feedback');
+    if (!photo || !logo || !feedback) return;
+    const correct = photo.value === 'bitmap' && logo.value === 'vector';
+    feedback.textContent = correct
+      ? 'Great choices! A bitmap captures the photo’s detailed pixels; a vector logo scales cleanly.'
+      : 'A photo is usually a bitmap. A logo that must scale cleanly is usually a vector. Try again!';
+    feedback.className = `tool-feedback ${correct ? 'correct' : 'incorrect'}`;
   }
 
   startQuiz() {

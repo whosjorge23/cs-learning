@@ -8,10 +8,10 @@ const achievementData = [
     },
     {
         id: 'fast-learner',
-        title: 'Fast Learner',
+        title: 'Curious Learner',
         icon: '🚀',
-        desc: 'Complete 3 lessons.',
-        check: (app) => app.completedLessons.length >= 3
+        desc: 'Complete both lessons.',
+        check: (app) => app.completedLessons.length >= 2
     },
     {
         id: 'perfectionist',
@@ -57,17 +57,17 @@ const achievementData = [
     },
     {
         id: 'foundations-finished',
-        title: 'Foundations Finished',
+        title: 'Path Explorer',
         icon: '🏗️',
-        desc: 'Complete every lesson in the Foundations path.',
-        check: (app) => app.hasCompletedPath('Foundations')
+        desc: 'Complete every lesson in the Data & Information path.',
+        check: (app) => app.hasCompletedPath('Data & Information')
     },
     {
         id: 'logic-runner',
-        title: 'Logic Runner',
+        title: 'Multimedia Mind',
         icon: '🧩',
-        desc: 'Complete every lesson in the Logic & Control Flow path.',
-        check: (app) => app.hasCompletedPath('Logic & Control Flow')
+        desc: 'Master the pictures and sound lesson.',
+        check: (app) => app.completedLessons.includes('multimedia')
     },
     {
         id: 'perfect-debut',
@@ -80,8 +80,8 @@ const achievementData = [
         id: 'flawless-trio',
         title: 'Flawless Trio',
         icon: '💯',
-        desc: 'Earn perfect scores on the first try in 3 lessons.',
-        check: (app) => app.firstTryPerfectLessons.length >= 3
+        desc: 'Earn a perfect first-try score in both lessons.',
+        check: (app) => app.firstTryPerfectLessons.length >= 2
     },
     {
         id: 'beginner-graduate',
