@@ -575,15 +575,18 @@
 .base-number-label { display: flex !important; flex-direction: row !important; align-items: baseline; gap: .45rem !important; margin-bottom: .15rem !important; }
 .base-number-label span { color: var(--text-muted); font-size: .78rem; font-weight: 500; }
 .number-stepper { display: flex; align-items: stretch; gap: .5rem; width: min(100%, 330px); }
-.number-stepper input#base-number { flex: 1; width: auto; min-width: 0; height: 54px; padding: .5rem; border: 1px solid var(--glass-border); border-radius: 13px; background: var(--surface); color: var(--text); font-size: 1.45rem; font-weight: 800; text-align: center; appearance: textfield; -moz-appearance: textfield; }
-.number-stepper input#base-number::-webkit-inner-spin-button, .number-stepper input#base-number::-webkit-outer-spin-button { margin: 0; appearance: none; -webkit-appearance: none; }
-.number-stepper input#base-number:focus-visible { outline: 3px solid rgba(99,102,241,.3); border-color: var(--primary); }
+.number-stepper input[type="number"] { flex: 1; width: auto; min-width: 0; height: 54px; padding: .5rem; border: 1px solid var(--glass-border); border-radius: 13px; background: var(--surface); color: var(--text); font-size: 1.45rem; font-weight: 800; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.number-stepper input[type="number"]::-webkit-inner-spin-button, .number-stepper input[type="number"]::-webkit-outer-spin-button { margin: 0; appearance: none; -webkit-appearance: none; }
+.number-stepper input[type="number"]:focus-visible { outline: 3px solid rgba(99,102,241,.3); border-color: var(--primary); }
 .number-stepper-button { display: grid; place-items: center; width: 54px; min-width: 54px; border: 1px solid rgba(99,102,241,.2); border-radius: 13px; background: rgba(99,102,241,.11); color: var(--primary); font-size: 1.65rem; font-weight: 700; cursor: pointer; transition: transform .15s ease, background .15s ease; }
 .number-stepper-button:hover { background: rgba(99,102,241,.2); transform: translateY(-1px); }
 .number-stepper-button:active { transform: scale(.96); }
 .number-stepper-button:focus-visible { outline: 3px solid rgba(99,102,241,.35); outline-offset: 2px; }
 .number-stepper-hint { min-height: 1.4rem; margin-top: .3rem; color: var(--text-muted); font-size: .78rem; }
 .tool-input-grid { display: flex; flex-wrap: wrap; gap: .25rem .6rem; }
+.stepper-field { min-width: 0; flex: 1 1 200px; }
+.stepper-field > label { display: block; }
+.stepper-field .number-stepper { width: 100%; max-width: 330px; }
 .tool-result { margin: .8rem 0; padding: .85rem 1rem; border-radius: 10px; background: rgba(99,102,241,.1); color: var(--text, #172033); font-weight: 800; overflow-wrap: anywhere; }
 .learn-tool small { display: block; line-height: 1.55; opacity: .8; }
 .tool-choice-row { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -600,7 +603,9 @@
   .learn-tool label { width: 100%; margin-right: 0; }
   .learn-tool input, .learn-tool select { width: 100%; }
   .number-stepper { width: 100%; }
-  .number-stepper input#base-number { width: auto; }
+  .number-stepper input[type="number"] { width: auto; }
   .tool-input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
   .tool-input-grid label { min-width: 0; }
+  .tool-input-grid .stepper-field { grid-column: 1 / -1; width: 100%; }
+  .stepper-field .number-stepper { max-width: none; }
 }

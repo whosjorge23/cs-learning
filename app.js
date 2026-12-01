@@ -225,32 +225,64 @@ class App {
     input.focus();
   }
 
-  updateBcdTool() {
+  adjustNumber(id, amount, min, max, updateMethod) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    const current = Number(input.value);
+    input.value = Math.max(min, Math.min(max, (Number.isInteger(current) ? current : min) + amount));
+    this[updateMethod](true);
+    input.focus();
+  }
+
+  updateBcdTool(commit = false) {
     const input = document.getElementById('bcd-number');
     const output = document.getElementById('bcd-result');
     if (!input || !output) return;
-    const value = String(Math.max(0, Math.min(9999, Math.floor(Number(input.value) || 0))));
+    if (input.value === '' && !commit) return;
+    const number = Number(input.value);
+    if (!Number.isInteger(number) || number < 0 || number > 9999) {
+      if (!commit) return;
+      input.value = Math.max(0, Math.min(9999, Math.trunc(Number.isFinite(number) ? number : 0)));
+    }
+    const value = String(Number(input.value));
     output.textContent = `${value} → ${[...value].map(digit => Number(digit).toString(2).padStart(4, '0')).join(' ')}`;
   }
 
-  updateSignedTool() {
+  updateSignedTool(commit = false) {
     const input = document.getElementById('signed-number');
     const output = document.getElementById('signed-result');
     if (!input || !output) return;
-    const value = Math.max(-128, Math.min(127, Math.trunc(Number(input.value) || 0)));
+    if (input.value === '' && !commit) return;
+    const number = Number(input.value);
+    if (!Number.isInteger(number) || number < -128 || number > 127) {
+      if (!commit) return;
+      input.value = Math.max(-128, Math.min(127, Math.trunc(Number.isFinite(number) ? number : 0)));
+    }
+    const value = Number(input.value);
     output.textContent = `${value < 0 ? '−' + Math.abs(value) : value} → ${(value & 255).toString(2).padStart(8, '0')}`;
   }
 
-  updateImageTool() {
+  updateImageTool(commit = false) {
     const width = document.getElementById('image-width');
     const height = document.getElementById('image-height');
     const depth = document.getElementById('image-depth');
     const output = document.getElementById('image-result');
     const demo = document.getElementById('pixel-demo');
     if (!width || !height || !depth || !output) return;
-    const w = Math.max(1, Math.min(100000, Number(width.value) || 1));
-    const h = Math.max(1, Math.min(100000, Number(height.value) || 1));
-    const bits = w * h * Number(depth.value);
+    const clampInput = input => {
+      const value = Number(input.value);
+      if (input.value === '' && !commit) return null;
+      if (!Number.isInteger(value) || value < 1 || value > 100000) {
+        if (!commit) return null;
+        input.value = Math.max(1, Math.min(100000, Math.trunc(Number.isFinite(value) ? value : 1)));
+      }
+      return Number(input.value);
+    };
+    const w = clampInput(width);
+    const h = clampInput(height);
+    const d = clampInput(depth);
+    if (w === null || h === null || d === null) return;
+    const bits = w * h * d;
     const bytes = bits / 8;
     output.textContent = `${(w * h).toLocaleString()} pixels · ${bits.toLocaleString()} bits · ${bytes.toLocaleString()} bytes${bytes >= 1024 ? ` · ${(bytes / 1024).toFixed(2)} KiB` : ''}`;
     if (demo) demo.innerHTML = Array.from({ length: 36 }, (_, i) => `<span style="background:${['#4f46e5','#818cf8','#c7d2fe','#0ea5e9','#38bdf8','#bae6fd'][(i + Math.floor(i / 6) * 2) % 6]}"></span>`).join('');
@@ -290,6 +322,18 @@ class App {
     feedback.textContent = correct
       ? 'Great choices! A bitmap captures the photo’s detailed pixels; a vector logo scales cleanly.'
       : 'A photo is usually a bitmap. A logo that must scale cleanly is usually a vector. Try again!';
+    feedback.className = `tool-feedback ${correct ? 'correct' : 'incorrect'}`;
+  }
+
+  checkCompressionChoices() {
+    const code = document.getElementById('compression-code');
+    const photo = document.getElementById('compression-photo');
+    const feedback = document.getElementById('compression-feedback');
+    if (!code || !photo || !feedback) return;
+    const correct = code.value === 'lossless' && photo.value === 'lossy';
+    feedback.textContent = correct
+      ? 'Exactly. Code must be restored exactly, while a small loss of photo detail can be acceptable for a smaller upload.'
+      : 'Choose lossless for exact source code. For a photo upload, lossy can suit the need for a smaller file when some detail loss is acceptable.';
     feedback.className = `tool-feedback ${correct ? 'correct' : 'incorrect'}`;
   }
 
