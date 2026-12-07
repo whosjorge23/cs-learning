@@ -337,6 +337,64 @@ class App {
     feedback.className = `tool-feedback ${correct ? 'correct' : 'incorrect'}`;
   }
 
+  checkNetworkPractice() {
+    const answers = {
+      'network-device-choice': 'switch',
+      'network-area-choice': 'wan',
+      'network-collision-choice': 'random',
+      'network-stream-choice': 'realtime'
+    };
+    const feedback = document.getElementById('network-practice-feedback');
+    if (!feedback || !document.getElementById('network-device-choice')) return;
+    const selected = Object.entries(answers).map(([id, expected]) => ({
+      correct: document.getElementById(id).value === expected
+    }));
+    const score = selected.filter(item => item.correct).length;
+    const notes = [
+      'A switch forwards frames within a LAN using MAC addresses.',
+      'A link between cities spans a large area, so it is a WAN.',
+      'CSMA/CD uses a random backoff before a retry.',
+      'A live broadcast is real-time streaming.'
+    ];
+    feedback.textContent = score === 4
+      ? '4/4 — Excellent. You identified all four network concepts correctly.'
+      : `${score}/4 correct. Review: ${notes.filter((note, index) => !selected[index].correct).join(' ')}`;
+    feedback.className = `tool-feedback ${score === 4 ? 'correct' : 'incorrect'}`;
+  }
+
+  checkNetworkTopology() {
+    const scenario = document.getElementById('network-topology-scenario');
+    const choice = document.getElementById('network-topology-choice');
+    const feedback = document.getElementById('network-topology-feedback');
+    if (!scenario || !choice || !feedback) return;
+    if (!scenario.value || !choice.value) {
+      feedback.textContent = 'Choose both a scenario and a topology first.';
+      feedback.className = 'tool-feedback incorrect';
+      return;
+    }
+    const expected = { temporary: 'bus', reliability: 'mesh', manageability: 'star' };
+    const explanations = {
+      temporary: 'A bus is inexpensive and can suit a small temporary network, though a backbone fault can affect the whole network.',
+      reliability: 'A mesh offers multiple possible routes, so a link failure need not stop communication; the extra links cost more.',
+      manageability: 'A star gives each workstation a separate cable to the central switch, making it easier to manage and isolate cable faults.'
+    };
+    const correct = choice.value === expected[scenario.value];
+    feedback.textContent = `${correct ? 'Correct.' : `Try again. ${explanations[scenario.value]}` } ${correct ? explanations[scenario.value] : ''}`.trim();
+    feedback.className = `tool-feedback ${correct ? 'correct' : 'incorrect'}`;
+  }
+
+  updateNetworkStreamTool() {
+    const speed = document.getElementById('network-stream-speed');
+    const required = document.getElementById('network-stream-required');
+    const output = document.getElementById('network-stream-result');
+    if (!speed || !required || !output) return;
+    const available = Number(speed.value);
+    const needed = Number(required.value);
+    output.textContent = available >= needed
+      ? `${available} Mbit/s available ≥ ${needed} Mbit/s required: the connection can keep up under these conditions.`
+      : `${available} Mbit/s available < ${needed} Mbit/s required: the buffer is likely to empty and playback may stall or quality may drop.`;
+  }
+
   startQuiz() {
     this.currentQuestionIndex = 0;
     this.score = 0;
