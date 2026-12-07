@@ -1,3 +1,5 @@
+const lessonData = window.lessonData;
+
 class App {
   constructor() {
     this.currentLesson = null;
@@ -22,6 +24,9 @@ class App {
     this.answers = [];
     this.isDailyChallenge = false;
     this.currentDaily = null;
+    this.ethernetStep = 0;
+    this.networkExampleAttempts = {};
+    this.networkExampleIndex = 0;
 
     this.init();
   }
@@ -180,6 +185,13 @@ class App {
     this.updateSignedTool();
     this.updateImageTool();
     this.updateSoundTool();
+    this.updateRleTool();
+    this.updateNetworkStreamTool();
+    this.updateTopologyDemo();
+    this.updateNetworkMediaDemo();
+    this.updateIpExplorer();
+    this.renderEthernetSimulation();
+    this.initializeNetworkExamples();
     this.renderMiniPractice();
     document.getElementById('lesson-progress').style.width = '0%';
     this.showView('lesson-view');
@@ -195,10 +207,12 @@ class App {
     const input = document.getElementById('base-number');
     const output = document.getElementById('base-result');
     if (!input || !output) return;
+    const chart = document.getElementById('base-bit-chart');
     const hint = document.getElementById('base-number-hint');
     if (input.value === '') {
       if (hint) hint.textContent = 'Type a number or use + and −';
       output.textContent = 'Enter a whole number from 0 to 255.';
+      if (chart) chart.innerHTML = '';
       return;
     }
     let value = Number(input.value);
@@ -209,11 +223,20 @@ class App {
       } else {
         if (hint) hint.textContent = 'Please choose a whole number from 0 to 255';
         output.textContent = 'Number must be between 0 and 255.';
+        if (chart) chart.innerHTML = '';
         return;
       }
     }
     if (hint) hint.textContent = 'Type a number or use + and −';
     output.textContent = `${value} = ${value.toString(2).padStart(8, '0')} = ${value.toString(16).toUpperCase()}`;
+    if (chart) {
+      const bits = value.toString(2).padStart(8, '0');
+      chart.setAttribute('aria-label', `Binary place values for ${value}: ${bits}`);
+      chart.innerHTML = Array.from(bits, (bit, index) => {
+        const placeValue = 2 ** (7 - index);
+        return `<div class="bit-cell ${bit === '1' ? 'active' : ''}"><span>${placeValue}</span><strong>${bit}</strong></div>`;
+      }).join('');
+    }
   }
 
   adjustBaseNumber(amount) {
@@ -337,6 +360,208 @@ class App {
     feedback.className = `tool-feedback ${correct ? 'correct' : 'incorrect'}`;
   }
 
+  updateRleTool() {
+    const input = document.getElementById('rle-input');
+    const output = document.getElementById('rle-result');
+    const chart = document.getElementById('rle-chart');
+    if (!input || !output || !chart) return;
+
+    const sequence = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+    if (input.value !== sequence) input.value = sequence;
+    if (!sequence) {
+      output.textContent = 'Enter at least one letter or digit to encode a run.';
+      chart.innerHTML = '';
+      return;
+    }
+
+    const runs = [];
+    for (const symbol of sequence) {
+      const lastRun = runs[runs.length - 1];
+      if (lastRun && lastRun.symbol === symbol) lastRun.count += 1;
+      else runs.push({ symbol, count: 1 });
+    }
+    const encoded = runs.map(run => `${run.count}${run.symbol}`).join(' ');
+    const encodedLength = runs.reduce((total, run) => total + String(run.count).length + 1, 0);
+    const change = encodedLength - sequence.length;
+    output.textContent = `${encoded} · ${change <= 0 ? `${Math.abs(change)} fewer` : `${change} more`} characters in this simple count–value model`;
+    chart.setAttribute('aria-label', `Original: ${sequence.length} characters. Encoded count-value pairs: ${encodedLength} characters.`);
+    chart.innerHTML = `
+      <div class="comparison-track"><span>Original</span><div class="comparison-bar"><i style="width:100%"></i></div><strong>${sequence.length} chars</strong></div>
+      <div class="comparison-track"><span>RLE pairs</span><div class="comparison-bar comparison-bar--needed"><i style="width:${Math.min(100, (encodedLength / sequence.length) * 100)}%"></i></div><strong>${encodedLength} chars</strong></div>
+    `;
+  }
+
+  updateTopologyDemo() {
+    const typeInput = document.getElementById('topology-demo-type');
+    const faultInput = document.getElementById('topology-demo-fault');
+    const diagram = document.getElementById('topology-demo');
+    const result = document.getElementById('topology-demo-result');
+    if (!typeInput || !faultInput || !diagram || !result) return;
+
+    const type = typeInput.value;
+    const fault = faultInput.value;
+    const points = [[75, 50], [75, 150], [260, 25], [445, 50], [445, 150]];
+    const labels = ['A', 'B', 'C', 'D', 'E'];
+    const center = [260, 92];
+    const links = [];
+    let offline = new Set();
+    let brokenBackbone = false;
+    let centralFailed = false;
+
+    if (type === 'star') {
+      points.forEach((point, index) => links.push({ from: center, to: point, index }));
+      if (fault === 'core') { centralFailed = true; offline = new Set(labels); }
+      else if (fault === 'node' || fault === 'link') offline = new Set(['A']);
+    } else if (type === 'bus') {
+      points.forEach((point, index) => links.push({ from: [point[0], 110], to: point, index }));
+      if (fault === 'core') brokenBackbone = true;
+      else if (fault === 'node' || fault === 'link') offline = new Set(['A']);
+    } else {
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [0, 2], [1, 3], [2, 4], [1, 4], [0, 3]].forEach(([a, b], index) => {
+        links.push({ from: points[a], to: points[b], index, pair: [a, b] });
+      });
+      if (fault === 'node') offline = new Set(['A']);
+      else if (fault === 'core') result.textContent = 'A mesh has no central switch or shared backbone. There is no core component to fail.';
+    }
+
+    const lineMarkup = links.map(link => {
+      const failed = type === 'mesh'
+        ? fault === 'link' && link.pair[0] === 0 && link.pair[1] === 1
+        : fault === 'link' && link.index === 0;
+      const broken = failed || (type === 'star' && centralFailed) || (type === 'bus' && brokenBackbone);
+      if (type === 'bus' && brokenBackbone && link.index === 2) {
+        return `<line class="topology-link topology-link--broken" x1="80" y1="110" x2="245" y2="110"/><line class="topology-link" x1="275" y1="110" x2="440" y2="110"/>`;
+      }
+      if (type === 'bus' && brokenBackbone && link.index !== 2) return '';
+      return `<line class="topology-link ${broken ? 'topology-link--broken' : ''}" x1="${link.from[0]}" y1="${link.from[1]}" x2="${link.to[0]}" y2="${link.to[1]}"/>`;
+    }).join('');
+    const backbone = type === 'bus'
+      ? (brokenBackbone ? '' : '<line class="topology-link topology-backbone" x1="80" y1="110" x2="440" y2="110"/>')
+      : '';
+    const busTaps = type === 'bus' ? points.map((point, index) => {
+      const broken = (fault === 'link' && index === 0) || (fault === 'node' && index === 0);
+      return `<line class="topology-link ${broken ? 'topology-link--broken' : ''}" x1="${point[0]}" y1="110" x2="${point[0]}" y2="${point[1]}"/>`;
+    }).join('') : '';
+    const nodeMarkup = points.map((point, index) => {
+      const name = labels[index];
+      const isOffline = offline.has(name);
+      return `<g class="topology-node ${isOffline ? 'topology-node--offline' : ''}"><circle cx="${point[0]}" cy="${point[1]}" r="19"/><text x="${point[0]}" y="${point[1] + 5}">${name}</text></g>`;
+    }).join('');
+    const hub = type === 'star'
+      ? `<g class="topology-hub ${centralFailed ? 'topology-node--offline' : ''}"><rect x="236" y="74" width="48" height="36" rx="8"/><text x="260" y="97">SW</text></g>`
+      : type === 'bus' ? '' : '';
+    diagram.innerHTML = `<svg viewBox="0 0 520 190" role="presentation">${backbone}${lineMarkup}${busTaps}${nodeMarkup}${hub}</svg><div class="topology-legend"><span><i></i>Connected</span><span><i class="offline-key"></i>Offline</span></div>`;
+
+    if (!(type === 'mesh' && fault === 'core')) {
+      if (!fault) result.textContent = 'Choose a fault to see how this topology responds.';
+      else if (type === 'star' && centralFailed) result.textContent = 'The central switch has failed: every workstation loses its connection.';
+      else if (type === 'bus' && brokenBackbone) result.textContent = 'The backbone is broken: devices on opposite sides can no longer communicate; each side may still communicate locally.';
+      else if (type === 'mesh' && fault === 'link') result.textContent = 'One mesh link is broken. The other routes keep the devices connected.';
+      else if (fault === 'node') result.textContent = 'Workstation A has failed. Other devices stay connected through the remaining network.';
+      else if (fault === 'link') result.textContent = type === 'star'
+        ? 'A’s individual cable is broken. Only workstation A loses its connection.'
+        : 'A’s tap connection is broken. Other devices can still use the shared backbone.';
+      else result.textContent = 'No failure selected yet.';
+    }
+    diagram.setAttribute('aria-label', `${type} topology. ${result.textContent}`);
+    result.className = `tool-feedback ${!fault ? '' : fault === 'core' && type === 'star' ? 'incorrect' : 'correct'}`;
+  }
+
+  updateIpExplorer() {
+    const input = document.getElementById('ipv4-explorer-input');
+    const output = document.getElementById('ipv4-explorer-result');
+    const chart = document.getElementById('ipv4-bit-chart');
+    if (!input || !output || !chart) return;
+    const parts = input.value.trim().split('.');
+    const valid = parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255);
+    if (!valid) {
+      output.textContent = 'Enter a valid IPv4 address: four octets from 0 to 255.';
+      chart.innerHTML = '';
+      return;
+    }
+    const octets = parts.map(Number);
+    const bits = octets.map(value => value.toString(2).padStart(8, '0'));
+    const first = octets[0];
+    const second = octets[1];
+    const isPrivate = first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
+    output.textContent = `${isPrivate ? 'Common private range' : 'Outside common private ranges (may be reserved)'} · ${bits.join(' ')}`;
+    chart.innerHTML = bits.map((octet, groupIndex) => `<div class="ipv4-octet"><strong>Octet ${groupIndex + 1}</strong><span>${octets[groupIndex]}</span><div>${Array.from(octet, bit => `<i class="${bit === '1' ? 'on' : ''}">${bit}</i>`).join('')}</div></div>`).join('');
+    chart.setAttribute('aria-label', `${input.value}: ${bits.join(' ')}; ${isPrivate ? 'private' : 'not in the common private ranges'}`);
+  }
+
+  updateNetworkMediaDemo() {
+    const select = document.getElementById('network-media-scenario');
+    const output = document.getElementById('network-media-demo');
+    if (!select || !output) return;
+    const scenarios = {
+      wifi: { route: ['Laptop · WNIC', 'Radio waves · Wi-Fi', 'WAP', 'Switch · LAN'], note: 'Mobility is the benefit; walls and distance can weaken radio signals, so access-point placement matters.' },
+      campus: { route: ['Building A · Switch', 'Fibre-optic cable', 'Building B · Switch'], note: 'Fibre carries light over long distances and resists electrical interference; it costs more than copper.' },
+      remote: { route: ['Remote site', 'Satellite link', 'Satellite', 'Internet gateway'], note: 'Satellite reaches remote locations, but signal travel adds latency and weather can affect the link.' },
+      lan: { route: ['PC · NIC', 'Copper Ethernet', 'Switch', 'Server · NIC'], note: 'Copper Ethernet is practical inside a LAN; long runs can weaken signals and suffer interference.' }
+    };
+    const choice = scenarios[select.value] || scenarios.wifi;
+    output.innerHTML = `<div class="media-route">${choice.route.map((step, index) => `${index ? '<span class="media-arrow" aria-hidden="true">→</span>' : ''}<div class="media-route-node"><span>${['💻', '↔️', '📡', '🗄️'][index % 4]}</span><strong>${step}</strong></div>`).join('')}</div><p>${choice.note}</p>`;
+  }
+
+  renderEthernetSimulation() {
+    const scene = document.getElementById('ethernet-lab-scene');
+    const label = document.getElementById('ethernet-step-label');
+    const button = document.getElementById('ethernet-step-button');
+    if (!scene || !label || !button) return;
+    const stages = [
+      { text: 'Both devices listen: the shared channel sounds idle.', state: 'listen' },
+      { text: 'Both devices begin sending at nearly the same time.', state: 'send' },
+      { text: 'The signals collide. Both devices detect the collision.', state: 'collision' },
+      { text: 'Both stop and send a jam signal so the collision is noticed.', state: 'jam' },
+      { text: 'Each waits a different random backoff, then listens and retries.', state: 'retry' }
+    ];
+    const stage = this.ethernetStep ? stages[this.ethernetStep - 1] : { text: 'Ready: two devices are waiting to send.', state: 'ready' };
+    scene.innerHTML = `<div class="ethernet-device ${['send','collision','jam'].includes(stage.state) ? 'transmitting' : ''}"><span>💻</span><strong>Device A</strong><small>${stage.state === 'retry' ? 'wait: 2 slots' : stage.state === 'listen' || stage.state === 'ready' ? 'listening' : stage.state === 'jam' ? 'jam signal' : 'sending'}</small></div><div class="ethernet-shared ${stage.state}"><span>${stage.state === 'collision' ? '⚡ COLLISION' : stage.state === 'jam' ? 'JAM' : stage.state === 'retry' ? 'random backoff' : 'shared Ethernet channel'}</span></div><div class="ethernet-device ${['send','collision','jam'].includes(stage.state) ? 'transmitting' : ''}"><span>💻</span><strong>Device B</strong><small>${stage.state === 'retry' ? 'wait: 5 slots' : stage.state === 'listen' || stage.state === 'ready' ? 'listening' : stage.state === 'jam' ? 'jam signal' : 'sending'}</small></div>`;
+    label.textContent = stage.text;
+    button.textContent = this.ethernetStep === 0 ? 'Start simulation' : this.ethernetStep >= stages.length ? 'Replay simulation' : 'Next step';
+    scene.setAttribute('aria-label', stage.text);
+  }
+
+  stepEthernetSimulation() {
+    this.ethernetStep = this.ethernetStep >= 5 ? 0 : this.ethernetStep + 1;
+    this.renderEthernetSimulation();
+  }
+
+  initializeNetworkExamples() {
+    const library = document.getElementById('network-example-library');
+    const picker = document.getElementById('network-example-picker');
+    const question = document.getElementById('network-example-question');
+    const attempt = document.getElementById('network-example-attempt');
+    const reveal = document.getElementById('network-example-reveal');
+    const solution = document.getElementById('network-example-solution');
+    if (!library || !picker || !question || !attempt || !reveal || !solution) return;
+
+    const examples = [...library.querySelectorAll('template[data-title]')];
+    if (!examples.length) return;
+    picker.innerHTML = examples.map((example, index) => `<option value="${index}">${example.dataset.title}</option>`).join('');
+    picker.value = String(Math.min(this.networkExampleIndex, examples.length - 1));
+
+    const showSelectedExample = () => {
+      this.networkExampleIndex = Number(picker.value);
+      const example = examples[this.networkExampleIndex];
+      question.innerHTML = example.content.querySelector('.network-example-question').innerHTML;
+      solution.innerHTML = example.content.querySelector('.network-example-solution').innerHTML;
+      attempt.value = this.networkExampleAttempts[this.networkExampleIndex] || '';
+      solution.hidden = true;
+      reveal.textContent = 'Show guided solution';
+      reveal.setAttribute('aria-expanded', 'false');
+    };
+
+    picker.onchange = showSelectedExample;
+    attempt.oninput = () => { this.networkExampleAttempts[this.networkExampleIndex] = attempt.value; };
+    reveal.onclick = () => {
+      solution.hidden = !solution.hidden;
+      reveal.setAttribute('aria-expanded', String(!solution.hidden));
+      reveal.textContent = solution.hidden ? 'Show guided solution' : 'Hide guided solution';
+    };
+    showSelectedExample();
+  }
+
   checkNetworkPractice() {
     const answers = {
       'network-device-choice': 'switch',
@@ -390,6 +615,14 @@ class App {
     if (!speed || !required || !output) return;
     const available = Number(speed.value);
     const needed = Number(required.value);
+    const chart = document.getElementById('network-rate-chart');
+    if (chart) {
+      const scale = Math.max(available, needed, 1);
+      chart.innerHTML = `
+        <div class="comparison-track"><span>Connection</span><div class="comparison-bar"><i style="width:${(available / scale) * 100}%"></i></div><strong>${available} Mbit/s</strong></div>
+        <div class="comparison-track"><span>Video needed</span><div class="comparison-bar comparison-bar--needed"><i style="width:${(needed / scale) * 100}%"></i></div><strong>${needed} Mbit/s</strong></div>
+      `;
+    }
     output.textContent = available >= needed
       ? `${available} Mbit/s available ≥ ${needed} Mbit/s required: the connection can keep up under these conditions.`
       : `${available} Mbit/s available < ${needed} Mbit/s required: the buffer is likely to empty and playback may stall or quality may drop.`;
